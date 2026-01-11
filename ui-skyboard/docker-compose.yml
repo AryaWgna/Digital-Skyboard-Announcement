@@ -1,0 +1,25 @@
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nextjs_skyboard
+    restart: always
+    ports:
+      - "3001:3000"
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+    networks:
+      - skyboard-net
+    environment:
+      - WATCHPACK_POLLING=true
+      - CHOKIDAR_USEPOLLING=true
+      - NEXT_PUBLIC_API_URL=http://localhost:9001/api
+
+volumes:
+  node_modules:
+
+networks:
+  skyboard-net:
+    external: true

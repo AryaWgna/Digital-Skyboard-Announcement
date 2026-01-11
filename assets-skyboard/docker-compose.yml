@@ -1,0 +1,20 @@
+version: "3.8"
+
+services:
+  assets:
+    image: nginx:alpine
+    container_name: assets_server_skyboard
+    restart: always
+    ports:
+      - "8081:80"
+    volumes:
+      - ../api-skyboard/skyboard-api/storage/app/public:/usr/share/nginx/html/storage
+      - ./uploads:/usr/share/nginx/html/uploads
+      - ./images:/usr/share/nginx/html/images
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf
+    networks:
+      - skyboard-net
+
+networks:
+  skyboard-net:
+    external: true

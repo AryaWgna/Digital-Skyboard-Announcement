@@ -1,0 +1,40 @@
+version: "3.8"
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: mysql_skyboard
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: skyboard_db
+      MYSQL_USER: skyboard_user
+      MYSQL_PASSWORD: skyboard123
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_skyboard_data:/var/lib/mysql
+    networks:
+      - skyboard-net
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: phpmyadmin_skyboard
+    restart: always
+    ports:
+      - "8080:80"
+    environment:
+      PMA_HOST: mysql_skyboard
+      PMA_USER: root
+      PMA_PASSWORD: root123
+    networks:
+      - skyboard-net
+    depends_on:
+      - mysql
+
+volumes:
+  mysql_skyboard_data:
+
+networks:
+  skyboard-net:
+    external: true

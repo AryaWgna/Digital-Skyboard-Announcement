@@ -1,0 +1,118 @@
+version: '3.8'
+
+# Tidak menggunakan project name agar container tidak grouped
+name: "digital-skyboard"
+
+services:
+  # ============================================
+  # 1. DATABASE-SKYBOARD - MySQL Database
+  # ============================================
+  database-skyboard:
+    image: mysql:8.0
+    container_name: database-skyboard
+    environment:
+      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_DATABASE: skyboard_db
+      MYSQL_USER: skyboard_user
+      MYSQL_PASSWORD: skyboard_pass
+    volumes:
+      - skyboard_mysql_data:/var/lib/mysql
+      - ./database-skyboard/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - skyboard-net
+    restart: always
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ============================================
+  # 2. API-SKYBOARD - Laravel API (PHP-FPM + Nginx Combined)
+  # ============================================
+  api-skyboard:
+    build:
+      context: ./api-skyboard
+      dockerfile: Dockerfile
+    container_name: api-skyboard
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      DB_CONNECTION: mysql
+      DB_HOST: database-skyboard
+      DB_PORT: 3306
+      DB_DATABASE: skyboard_db
+      DB_USERNAME: skyboard_user
+      DB_PASSWORD: skyboard_pass
+    volumes:
+      - ./api-skyboard/skyboard-api:/var/www
+      - ./assets-skyboard:/var/www/assets
+    networks:
+      - skyboard-net
+    restart: always
+    depends_on:
+      database-skyboard:
+        condition: service_healthy
+
+  # ============================================
+  # 3. UI-SKYBOARD - Next.js Frontend
+  # ============================================
+  ui-skyboard:
+    build:
+      context: ./ui-skyboard
+      dockerfile: Dockerfile
+    container_name: ui-skyboard
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_API_URL: https://skyboard.local/api
+    volumes:
+      - ./ui-skyboard:/app
+      - /app/node_modules
+      - /app/.next
+    networks:
+      - skyboard-net
+    restart: always
+
+  # ============================================
+  # 4. ASSETS-SKYBOARD - Static Assets Server
+  # ============================================
+  assets-skyboard:
+    image: nginx:alpine
+    container_name: assets-skyboard
+    volumes:
+      - ./assets-skyboard:/usr/share/nginx/html
+    networks:
+      - skyboard-net
+    restart: always
+
+  # ============================================
+  # 5. GATEWAY-SKYBOARD - Nginx Reverse Proxy
+  # ============================================
+  gateway-skyboard:
+    image: nginx:alpine
+    container_name: gateway-skyboard
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./gateway-skyboard/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./gateway-skyboard/ssl:/etc/nginx/ssl:ro
+    networks:
+      - skyboard-net
+    restart: always
+    depends_on:
+      - ui-skyboard
+      - api-skyboard
+      - assets-skyboard
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+networks:
+  skyboard-net:
+    driver: bridge
+
+volumes:
+  skyboard_mysql_data:
